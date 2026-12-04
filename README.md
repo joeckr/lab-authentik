@@ -1,28 +1,43 @@
 # lab-authentik
 
-Helm chart and local lab environment for deploying [Authentik](https://goauthentik.io/) on a hardened Talos Kubernetes cluster enforcing the `restricted` Pod Security Standard (PSS), using Traefik Kubernetes Gateway API alongside a Cloudflare Tunnel, Longhorn for persistent storage, and [`joeckr/oci-postgres`](https://github.com/joeckr/oci-postgres) as the rootless PostgreSQL backend.
+Multi-target lab deployment repository for [Authentik](https://goauthentik.io/) backed by rootless PostgreSQL ([`joeckr/oci-postgres`](https://github.com/joeckr/oci-postgres)) across local container runtimes, hardened Talos Kubernetes clusters enforcing the `restricted` Pod Security Standard (PSS), and Proxmox VE LXC.
 
-> **Note**: Authentik 2025.10+ removed Redis completely—caching, sessions, and worker queues run directly on PostgreSQL.
+> **Note**: Authentik 2025.10+ removed Redis completely—caching, sessions, and worker queues run directly on PostgreSQL. This repository intentionally **does NOT include a Dockerfile**; it deploys upstream `ghcr.io/goauthentik/server` alongside `ghcr.io/joeckr/postgres`.
 
 ---
 
-## Architecture & Features
+## Features
 
-- **Authentik Server & Worker (`chart/`)**:
-  - Runs `ghcr.io/goauthentik/server` (`2026.8.5`) as dedicated `server` and `worker` Deployments with health/readiness/startup probes.
-  - Strictly compliant with Kubernetes **Restricted PSS** (`runAsNonRoot: true`, `runAsUser: 1000`, `fsGroup: 1000`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`, `automountServiceAccountToken: false`).
+- **Multi-Target Deployments (`deploy/`)**:
+  - **Helm Chart (`deploy/helm/`)**: Single source of truth for the Authentik workload (`server` and `worker` Deployments + `oci-postgres` subchart) — deploys directly to Kubernetes with Restricted PSS defaults, Longhorn PVCs (`/media` RWX + PostgreSQL RWO), and Traefik Gateway API `HTTPRoute` (Cloudflare Tunnel ready), and also renders into a Podman Quadlet `.kube` manifest for LXC hosts.
+  - **OpenTofu — Proxmox LXC (`deploy/tofu/proxmox-lxc/`)**: Self-contained, OCI-publishable module provisioning unprivileged Proxmox VE LXCs via `bpg/proxmox` with bundled Ansible (`deploy/tofu/proxmox-lxc/ansible/`) rendering `helm_chart_ref` into a Podman Quadlet `.kube` unit.
 - **Rootless PostgreSQL Subchart ([`joeckr/oci-postgres`](https://github.com/joeckr/oci-postgres))**:
-  - Declared as an OCI Helm dependency (`oci://ghcr.io/joeckr/charts`, `postgres` `0.3.0`) using `ghcr.io/joeckr/postgres:0.3.0`.
-  - Runs rootless under Restricted PSS with `PGDATA=/tmp/data` backed by a Longhorn PVC.
+  - Declared as an OCI Helm dependency (`oci://ghcr.io/joeckr/charts`, `postgres` `0.4.0`), running rootless under Restricted PSS with `PGDATA=/tmp/data` backed by a Longhorn PVC.
   - Can be disabled (`postgres.enabled=false`) in favor of an external PostgreSQL database (`externalPostgres.*`).
-- **Longhorn Storage (`persistence.media` & `postgres`)**:
-  - PostgreSQL PVC defaults to `storageClass: "longhorn"` (`ReadWriteOnce`, `5Gi`).
-  - Authentik `/media` PVC defaults to `storageClass: "longhorn"` (`ReadWriteMany`, `2Gi`) so `server` and `worker` can schedule across different Talos nodes. Switch to `ReadWriteOnce` for single-node clusters or disable `persistence.media.enabled` if not needed.
-- **Traefik Kubernetes Gateway API + Cloudflare Tunnel (`HTTPRoute`)**:
-  - Exposes Authentik via a `gateway.networking.k8s.io/v1` `HTTPRoute` attached to your Traefik `Gateway` (`parentRefs`).
-  - Configures `AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS` so Authentik trusts `X-Forwarded-Proto` and `X-Forwarded-For` headers forwarded from Cloudflare Tunnel through Traefik.
 - **Local Compose (`compose.yml`)**:
-  - Runs `ghcr.io/joeckr/postgres:0.3.0` alongside Authentik `server` and `worker` locally with Podman Compose.
+  - Runs `ghcr.io/joeckr/postgres` alongside Authentik `server` and `worker` locally with Podman Compose.
+- **Structured Documentation (`docs/`)**:
+  - Dedicated documentation directory for deployment guides, Traefik/Cloudflare setup, GitOps, security standards, and testing workflows.
+- **Environment & Tooling (`mise` & `hk`)**:
+  - `mise.toml`: Tool version management (`helm`, `opentofu`, `tflint`, `terraform-docs`, `ansible-lint`, `betterleaks`, `addlicense`, `trivy`, `actionlint`, `shellcheck`, `zizmor`, `hk`, `pkl`, `tombi`, `yamllint`) and task aliases.
+  - `hk.pkl`: Git hooks and checks enforcing Conventional Commits, branch protection, secret scanning (`betterleaks`), Helm linting, OpenTofu formatting/linting/docs (`tofu fmt`, `tflint`, `terraform-docs`), Ansible linting (`ansible-lint`), IaC misconfiguration scanning (`trivy config`), workflow linting (`actionlint`), security audits (`zizmor`), YAML/TOML linting, shell checking (`shellcheck`), and license checks.
+- **GitHub Actions CI (`.github/workflows/`)**:
+  - Reusable workflows powered by [`joeckr/ci-templates`](https://github.com/joeckr/ci-templates) (`v1.25.0`):
+    - `lint.yml`: Lints GitHub Actions workflows (`actionlint`), Ansible playbooks (`ansible-lint`), Conventional Commits (`commitlint`), OpenTofu (`tofu fmt`, `tofu validate`, `tflint`, `terraform-docs`), and shell scripts (`shellcheck`).
+    - `security.yml`: Scans commits and PRs for secret leaks (`betterleaks`), IaC misconfigurations (`trivy-config` across `deploy/`), and workflow security audits (`zizmor`).
+    - `release.yml`: Automated Semantic Versioning, git tagging, release notes, `deploy/helm/Chart.yaml` version syncing, and publishing both the Helm chart and the OpenTofu `proxmox-lxc` module to GHCR as OCI artifacts.
+    - `test_release.yml`: PR dry-run preview for Semantic Versioning, Helm chart packaging, and OpenTofu OCI module packaging.
+
+---
+
+## Documentation
+
+Extended guides live under [`docs/`](docs/README.md):
+
+- [Deployment Methods](docs/deployment.md) — Local Compose, Talos Kubernetes (Helm + Traefik Gateway API + Cloudflare Tunnel + Longhorn + key `values.yaml` reference), and Proxmox LXC (OpenTofu + Ansible rendering Helm → Quadlet `.kube`).
+- [GitOps (Flux CD & External Secrets)](docs/gitops.md) — Reconciling Helm and Proxmox LXC (`tofu-controller` + Ansible runner) with Flux CD and ESO secret injection.
+- [Security & Hardened Architecture](docs/security.md) — Kubernetes PSS `restricted` compliance matrix, Proxmox LXC defaults, and hardened Podman setup.
+- [Testing & Validation](docs/testing.md) — 3-tier container/Kubernetes validation workflow and OpenTofu validation.
 
 ---
 
@@ -31,144 +46,98 @@ Helm chart and local lab environment for deploying [Authentik](https://goauthent
 ```text
 .
 ├── .github/
+│   ├── dependabot.yml
 │   └── workflows/
-│       ├── lint.yml                # Lints workflows, commits, and shell scripts
-│       ├── security.yml            # Scans for secrets and audits workflow security
-│       ├── release.yml             # Semantic release and Helm chart publishing to GHCR
-│       └── test_release.yml        # PR dry-run test for releases and chart packaging
-├── chart/
-│   ├── Chart.yaml                  # Helm chart definition + oci-postgres dependency
-│   ├── Chart.lock                  # Locked OCI subchart dependencies
-│   ├── values.yaml                 # Default configuration values
-│   ├── .helmignore                 # Ignore rules for chart packaging
-│   └── templates/
-│       ├── _helpers.tpl            # Template helpers
-│       ├── configmap.yaml          # Non-sensitive Authentik configuration
-│       ├── secret.yaml             # Authentik secret key & DB credentials
-│       ├── pvc.yaml                # Longhorn PVC for Authentik /media
-│       ├── server-deployment.yaml  # Authentik server Deployment
-│       ├── worker-deployment.yaml  # Authentik worker Deployment
-│       ├── service.yaml            # ClusterIP Service for Authentik server
-│       └── httproute.yaml          # Traefik Gateway API HTTPRoute
-├── compose.yml                     # Local Podman Compose stack
-├── hk.pkl                          # hk git hooks and checks configuration
-├── mise.toml                       # Mise tools and tasks
+│       ├── dependabot-auto-merge.yml
+│       ├── lint.yml                 # Lints workflows, Ansible, OpenTofu, commits, and shell scripts
+│       ├── security.yml             # Scans for secrets, IaC misconfigs, and audits workflow security
+│       ├── release.yml              # Semantic release, Helm chart & OpenTofu OCI publishing to GHCR
+│       └── test_release.yml         # PR dry-run test for releases, chart, and OpenTofu packaging
+├── deploy/
+│   ├── helm/
+│   │   ├── Chart.yaml               # Helm chart definition + oci-postgres dependency
+│   │   ├── Chart.lock               # Locked OCI subchart dependencies
+│   │   ├── values.yaml              # Default configuration values
+│   │   ├── .helmignore              # Ignore rules for chart packaging
+│   │   └── templates/               # ConfigMap, Secret, PVC, Server/Worker Deployments, Service, HTTPRoute
+│   └── tofu/
+│       └── proxmox-lxc/             # Self-contained OCI-publishable OpenTofu module + bundled Ansible
+│           └── ansible/             # Renders Helm chart to a Podman Quadlet .kube unit
+├── docs/
+│   ├── README.md                    # Documentation index
+│   ├── deployment.md                # Multi-target deployment guides & values reference
+│   ├── gitops.md                    # Flux CD, tofu-controller, and External Secrets guide
+│   ├── security.md                  # Hardened container, Podman, and LXC security
+│   └── testing.md                   # Validation and testing tiers
+├── scripts/
+│   └── template.sh                  # Helper script placeholder
+├── compose.yml                      # Local Authentik + PostgreSQL Compose stack
+├── hk.pkl                           # hk git hooks and checks configuration
+├── mise.toml                        # Mise tools and tasks
 └── README.md
 ```
 
 ---
 
-## Security & Restricted PSS Compliance
+## Quick Start & Tasks
 
-| Security Dimension | Restricted PSS Requirement | Implementation |
-|---|---|---|
-| **Workload Execution** | Non-root UID (`runAsNonRoot: true`) | Authentik (`1000:1000`) & `oci-postgres` (rootless, `fsGroup: 1031`) |
-| **Capabilities** | Must drop `ALL` capabilities | `capabilities.drop: ["ALL"]` on all containers |
-| **Privilege Escalation** | Prohibited | `allowPrivilegeEscalation: false` |
-| **Seccomp Profile** | `RuntimeDefault` or `Localhost` | `seccompProfile: { type: RuntimeDefault }` |
-| **Service Account Token** | Disabled unless required | `automountServiceAccountToken: false` |
-| **Port Binding** | Unprivileged (> 1024) | Authentik `9000`/`9443`/`9300`, PostgreSQL `5432` |
-| **Ingress / Routing** | Gateway API `HTTPRoute` | `gateway.networking.k8s.io/v1` attached to Traefik `Gateway` |
+### Setup
 
----
-
-## Traefik Gateway API & Cloudflare Tunnel Setup
-
-This chart assumes your Talos cluster runs:
-1. **Traefik** with the Kubernetes Gateway API provider enabled and a `Gateway` resource (default: `traefik-gateway` in namespace `gateway`, listener `web`) with `allowedRoutes.namespaces.from: All` (or matching your target namespace).
-2. **Cloudflare Tunnel (`cloudflared`)** routing your Authentik hostname (e.g., `auth.joeckr.dev`) to the Traefik Gateway service (e.g., `http://traefik.traefik.svc.cluster.local:80`).
-
-> [!IMPORTANT]
-> In Cloudflare Dashboard, set SSL/TLS encryption mode to **Full** or **Full (strict)** to avoid redirect loops. Authentik's `AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS` is preconfigured for private cluster CIDRs so `X-Forwarded-Proto: https` is honored.
-
----
-
-## Deploying to Talos Kubernetes
-
-### 1. Prepare Target Namespace (Restricted PSS)
-
-```sh
-kubectl create namespace authentik
-kubectl label namespace authentik \
-  pod-security.kubernetes.io/enforce=restricted \
-  pod-security.kubernetes.io/enforce-version=latest
+```bash
+# Install tools and git hooks
+mise run install
 ```
 
-### 2. Build Dependencies & Lint
-
-```sh
-mise run helm-l
-mise run helm-t
-```
-
-### 3. Install the Chart
-
-Generate strong random credentials and install:
-
-```sh
-helm upgrade --install authentik chart/ \
-  --namespace authentik \
-  --set authentik.secretKey="$(openssl rand -base64 48)" \
-  --set postgres.postgres.password="$(openssl rand -base64 24)" \
-  --set httpRoute.hostnames[0]="auth.joeckr.dev" \
-  --set httpRoute.parentRefs[0].name="traefik-gateway" \
-  --set httpRoute.parentRefs[0].namespace="gateway"
-```
-
-Alternatively, pass an existing Kubernetes Secret via `authentik.existingSecret` containing `AUTHENTIK_SECRET_KEY` and `AUTHENTIK_POSTGRESQL__PASSWORD`.
-
-### 4. Verify Deployment
-
-```sh
-kubectl -n authentik get pods,pvc,httproute
-kubectl -n authentik logs -l app.kubernetes.io/component=server -f
-```
-
-After initial startup, complete setup at `https://<your-hostname>/if/flow/initial-setup/` (or via port-forward: `kubectl -n authentik port-forward svc/authentik-lab-authentik-server 9000:9000`).
-
----
-
-## Key Configuration (`chart/values.yaml`)
-
-| Parameter | Description | Default |
-|---|---|---|
-| `authentik.image.repository` | Authentik container image | `ghcr.io/goauthentik/server` |
-| `authentik.image.tag` | Authentik image tag | `"2026.8.5"` |
-| `authentik.secretKey` | Authentik signing/encryption secret | placeholder |
-| `authentik.existingSecret` | Existing Secret name (skips creating Secret) | `""` |
-| `authentik.trustedProxyCidrs` | Trusted proxy CIDRs for `X-Forwarded-*` | RFC1918 + loopback |
-| `persistence.media.enabled` | Enable Longhorn PVC for `/media` | `true` |
-| `persistence.media.storageClass` | StorageClass for `/media` PVC | `"longhorn"` |
-| `persistence.media.accessMode` | Access mode for `/media` PVC | `ReadWriteMany` |
-| `persistence.media.size` | Storage size for `/media` PVC | `2Gi` |
-| `httpRoute.enabled` | Create Gateway API `HTTPRoute` | `true` |
-| `httpRoute.parentRefs` | Target Traefik `Gateway` reference | `gateway/traefik-gateway` (`web`) |
-| `httpRoute.hostnames` | Hostnames matched by the `HTTPRoute` | `["auth.joeckr.dev"]` |
-| `postgres.enabled` | Deploy embedded `oci-postgres` subchart | `true` |
-| `postgres.postgres.image` | Rootless PostgreSQL image | `ghcr.io/joeckr/postgres` |
-| `postgres.postgres.tag` | PostgreSQL major version tag | `"18"` |
-| `postgres.postgres.storageClass` | StorageClass for PostgreSQL PVC | `"longhorn"` |
-| `postgres.postgres.storageSize` | Storage size for PostgreSQL PVC | `5Gi` |
-
----
-
-## Local Development & Tasks
+### Available Tasks
 
 Run tasks with `mise run <task>`:
 
 | Task | Description | Command |
 |---|---|---|
-| `install` | Install tools and set up git hooks | `hk install --mise` |
+| `install` | Install tools, set up git hooks, and apply GitHub repo settings | `hk install --mise` (depends on `repo-settings`) |
+| `repo-settings` | Enable delete-branch-on-merge, security alerts, and branch ruleset via `gh` | `gh repo edit ...` |
 | `hk` (or `check`) | Run all linters and hook checks | `hk check --all` |
-| `compose` | Start local stack with Podman Compose | `podman compose up -d` |
+| `compose` | Start local container stack with Podman Compose | `podman compose up -d` |
 | `down` | Stop local Podman Compose stack | `podman compose down` |
 | `logs` | View Podman Compose logs | `podman compose logs -f` |
-| `helm-d` | Build Helm chart dependencies | `helm dependency build chart/` |
-| `helm-l` | Lint Helm chart | `helm lint chart/` |
-| `helm-t` | Render Helm chart templates to `rendered.yaml` | `helm template test chart/ > rendered.yaml` |
-| `helm-i` | Install Helm chart to current Kubernetes cluster | `helm install test chart/` |
+| `play` | Test Helm chart manifests locally with Podman Play Kube | `podman play kube rendered.yaml --publish-all` |
+| `play-d` | Stop and remove Podman Play Kube pods | `podman play kube rendered.yaml --down` |
+| `helm-d` | Build Helm chart dependencies | `helm dependency build deploy/helm/` |
+| `helm-l` | Lint Helm chart | `helm lint deploy/helm/` |
+| `helm-t` | Render Helm chart templates to `rendered.yaml` | `helm template test deploy/helm/ > rendered.yaml` |
+| `helm-i` | Install Helm chart to current Kubernetes cluster | `helm install test deploy/helm/` |
 | `helm-u` | Uninstall Helm chart release from cluster | `helm uninstall test` |
-| `trivy-fs` | Scan repository filesystem for vulnerabilities | `trivy fs .` |
+| `tofu-init` | Initialize OpenTofu for Proxmox LXC | `tofu -chdir=deploy/tofu/proxmox-lxc init` |
+| `tofu-fmt` | Format OpenTofu files | `tofu -chdir=deploy/tofu/proxmox-lxc fmt -recursive` |
+| `tofu-validate` | Validate OpenTofu configuration for Proxmox LXC | `tofu -chdir=deploy/tofu/proxmox-lxc validate` |
+| `tofu-plan` | Plan OpenTofu changes for Proxmox LXC | `tofu -chdir=deploy/tofu/proxmox-lxc plan` |
+| `tofu-apply` | Apply OpenTofu configuration for Proxmox LXC | `tofu -chdir=deploy/tofu/proxmox-lxc apply` |
+| `tofu-destroy` | Destroy OpenTofu resources for Proxmox LXC | `tofu -chdir=deploy/tofu/proxmox-lxc destroy` |
+| `tofu-test` | One-command Proxmox LXC test deploy (DHCP, local chart, `~/.ssh/proxmox_lab`) | `tofu init && tofu apply` with test defaults |
+| `tofu-test-d` | Destroy the Proxmox LXC created by `tofu-test` | `tofu destroy` |
+| `tofu-docs` | Regenerate OpenTofu module README with `terraform-docs` | `terraform-docs markdown table ... deploy/tofu/proxmox-lxc` |
+| `ansible-check` | Dry-run bundled Ansible playbook for Quadlet deployment | `ansible-playbook --check --diff -i deploy/tofu/proxmox-lxc/ansible/inventory.yml ...` |
+| `ansible-deploy` | Deploy Quadlet units to target hosts with bundled Ansible | `ansible-playbook -i deploy/tofu/proxmox-lxc/ansible/inventory.yml ...` |
+| `trivy-config` | Scan `deploy/` for IaC misconfigurations | `trivy config --severity CRITICAL,HIGH --exit-code 1 --skip-dirs deploy/helm/charts deploy` |
+| `trivy-fs` | Scan repository filesystem for security vulnerabilities | `trivy fs .` |
+
+---
+
+## Conventional Commits & Releases
+
+Commits must follow the [Conventional Commits](https://www.conventionalcommits.org/) specification:
+- `feat: add new feature` -> Triggers a **minor** release (e.g., `v0.2.0` -> `v0.3.0`).
+- `fix: resolve issue` -> Triggers a **patch** release (e.g., `v0.2.0` -> `v0.2.1`).
+- `feat!: breaking change` -> Triggers a **major** release.
+- `chore:`, `docs:`, `ci:`, `test:`, `refactor:` -> Maintenance changes (no release bump).
+
+Upon merging to `main`, the `release.yml` workflow automatically computes the next version, updates `version` and `appVersion` in `deploy/helm/Chart.yaml`, creates a Git tag, publishes a GitHub Release, and publishes both the Helm chart and OpenTofu module to GHCR.
+
+## Support
+
+If you find this project useful, consider supporting my work on [Ko-fi](https://ko-fi.com/joeckr):
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/joeckr)
 
 ## License
 
