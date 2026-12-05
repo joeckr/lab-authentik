@@ -1,0 +1,10 @@
+# Scoped Trivy config ignores for lab-authentik
+misconfigurations:
+  - id: KSV-0014
+    paths:
+      - helm/templates/server-deployment.yaml
+      - helm/templates/worker-deployment.yaml
+    statement: >-
+      Authentik server and worker containers require writable runtime paths outside /tmp and /media;
+      workloads remain hardened under Kubernetes Restricted PSS (non-root UID 1000, drop ALL capabilities,
+      allowPrivilegeEscalation=false, RuntimeDefault seccomp, automountServiceAccountToken=false).
