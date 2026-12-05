@@ -8,7 +8,7 @@
 
 ```text
 Git Repo (main) — Single Source of Truth: deploy/helm/
-  ├── deploy/helm/       ──> Flux HelmRelease ──> K8s Pods (mount ESO Secret via authentik.existingSecret)
+  ├── deploy/helm/       ──> Flux HelmRelease ──> K8s Pods (mount ESO Secret via secret.existingSecret)
   └── deploy/tofu/       ──> Flux tofu-controller (Ansible + Helm runner)
         ├── bpg/proxmox  ──> Provisions/updates Proxmox LXC
         └── ansible      ──> Renders deploy/helm/ (0600 YAML w/ secrets) + .kube Quadlet + restarts systemd
@@ -25,7 +25,7 @@ Create `ExternalSecret` resources in your Flux cluster repo to materialize Kuber
 1. **Proxmox API token** (`proxmox-credentials`) — contains key `proxmox_api_token` (or `PROXMOX_VE_API_TOKEN`).
 2. **SSH private key** (`authentik-ssh-key`) — contains key `id_ed25519` (mounted as a file into the `tofu-controller` runner pod).
 3. **Application secrets** (`authentik-secrets`) — contains `AUTHENTIK_SECRET_KEY`, `AUTHENTIK_POSTGRESQL__PASSWORD`, and (for the embedded database) `POSTGRES_PASSWORD`:
-   - Used directly by Helm on Kubernetes via `authentik.existingSecret: authentik-secrets` and `postgres.secret.existingSecret: authentik-secrets`.
+   - Used directly by Helm on Kubernetes via `secret.existingSecret: authentik-secrets` and `postgres.secret.existingSecret: authentik-secrets`.
    - Passed to OpenTofu as a JSON-encoded map in key `app_secrets` (`AUTHENTIK_SECRET_KEY`, `POSTGRES_PASSWORD`, and optional `AUTHENTIK_BOOTSTRAP_PASSWORD` / `AUTHENTIK_BOOTSTRAP_EMAIL` / `AUTHENTIK_BOOTSTRAP_TOKEN`) so Ansible maps them into the Authentik and PostgreSQL Helm secrets inside `/etc/containers/systemd/authentik.yaml` (`0600`, `no_log: true`) consumed by Podman Quadlet `.kube`.
 
 Example `ExternalSecret` for `app_secrets` (JSON map for `tofu-controller` `varsFrom`):
@@ -159,8 +159,8 @@ spec:
     name: lab-authentik
     namespace: flux-system
   values:
-    authentik:
-      secretCreate: false
+    secret:
+      create: false
       existingSecret: authentik-secrets
     postgres:
       secret:

@@ -5,18 +5,7 @@ authentik:
     tag: "2026.8.7"
     pullPolicy: IfNotPresent
 
-  # Secret key for Authentik signing/encryption (50+ random characters recommended in production).
-  # Set secretCreate: false or provide existingSecret to manage credentials externally (e.g., External Secrets Operator).
-  secretCreate: true
-  secretKey: "changeme-replace-with-a-long-random-secret-key"  # betterleaks:allow
-  existingSecret: ""
   podAnnotations: {}
-
-  # Optional initial admin bootstrap settings (only used on first run)
-  bootstrap:
-    password: ""
-    email: ""
-    token: ""
 
   logLevel: "info"
   errorReporting:
@@ -110,6 +99,23 @@ httpRoute:
   path: /
   pathType: PathPrefix
   filters: []
+
+# Secret management for Authentik.
+# Set create: false or provide existingSecret when managing secrets externally (e.g., External Secrets Operator).
+# Required keys in existingSecret: AUTHENTIK_SECRET_KEY, AUTHENTIK_POSTGRESQL__PASSWORD
+# Optional initial bootstrap keys: AUTHENTIK_BOOTSTRAP_PASSWORD, AUTHENTIK_BOOTSTRAP_EMAIL, AUTHENTIK_BOOTSTRAP_TOKEN
+secret:
+  create: true
+  existingSecret: ""
+  data:
+    # Signing/encryption key (50+ random characters recommended in production).
+    AUTHENTIK_SECRET_KEY: "changeme-replace-with-a-long-random-secret-key"  # betterleaks:allow
+    # Defaults to postgres.secret.data.POSTGRES_PASSWORD (or externalPostgres.password) when empty.
+    AUTHENTIK_POSTGRESQL__PASSWORD: ""
+    # Optional initial admin bootstrap settings (only used on first run; omitted when empty).
+    AUTHENTIK_BOOTSTRAP_PASSWORD: ""
+    AUTHENTIK_BOOTSTRAP_EMAIL: ""
+    AUTHENTIK_BOOTSTRAP_TOKEN: ""
 
 # Embedded rootless PostgreSQL subchart (https://github.com/joeckr/oci-postgres, v0.4.0)
 postgres:

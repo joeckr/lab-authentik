@@ -108,7 +108,7 @@ mise run helm-t
 ```sh
 helm upgrade --install authentik deploy/helm/ \
   --namespace authentik \
-  --set authentik.secretKey="$(openssl rand -base64 48)" \
+  --set secret.data.AUTHENTIK_SECRET_KEY="$(openssl rand -base64 48)" \
   --set postgres.secret.data.POSTGRES_PASSWORD="$(openssl rand -base64 24)" \
   --set httpRoute.hostnames[0]="authentik.joeckr.dev"
 ```

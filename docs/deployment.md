@@ -74,14 +74,14 @@ Generate strong random credentials and install:
 ```sh
 helm upgrade --install authentik deploy/helm/ \
   --namespace authentik \
-  --set authentik.secretKey="$(openssl rand -base64 48)" \
+  --set secret.data.AUTHENTIK_SECRET_KEY="$(openssl rand -base64 48)" \
   --set postgres.secret.data.POSTGRES_PASSWORD="$(openssl rand -base64 24)" \
   --set httpRoute.hostnames[0]="authentik.joeckr.dev" \
   --set httpRoute.parentRefs[0].name="traefik-gateway" \
   --set httpRoute.parentRefs[0].namespace="gateway"
 ```
 
-Alternatively, pass an existing Kubernetes Secret via `authentik.existingSecret` containing `AUTHENTIK_SECRET_KEY` and `AUTHENTIK_POSTGRESQL__PASSWORD` (and `postgres.secret.existingSecret` for the embedded database).
+Alternatively, pass an existing Kubernetes Secret via `secret.existingSecret` containing `AUTHENTIK_SECRET_KEY` and `AUTHENTIK_POSTGRESQL__PASSWORD` (and `postgres.secret.existingSecret` for the embedded database).
 
 #### 4. Verify & Complete Initial Setup
 
@@ -98,10 +98,10 @@ After initial startup, complete setup at `https://<your-hostname>/if/flow/initia
 |---|---|---|
 | `authentik.image.repository` | Authentik container image | `ghcr.io/goauthentik/server` |
 | `authentik.image.tag` | Authentik image tag | `"2026.8.7"` |
-| `authentik.secretCreate` | Create Kubernetes Secret from values | `true` |
-| `authentik.secretKey` | Authentik signing/encryption secret | placeholder |
-| `authentik.existingSecret` | Existing Secret name (skips creating Secret) | `""` |
 | `authentik.trustedProxyCidrs` | Trusted proxy CIDRs for `X-Forwarded-*` | RFC1918 + loopback |
+| `secret.create` | Create Kubernetes Secret from `secret.data` | `true` |
+| `secret.existingSecret` | Existing Secret name (skips creating Secret) | `""` |
+| `secret.data.AUTHENTIK_SECRET_KEY` | Authentik signing/encryption secret | placeholder |
 | `persistence.media.enabled` | Enable Longhorn PVC for `/media` | `true` |
 | `persistence.media.storageClass` | StorageClass for `/media` PVC | `"longhorn"` |
 | `persistence.media.accessMode` | Access mode for `/media` PVC | `ReadWriteMany` |

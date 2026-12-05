@@ -40,41 +40,21 @@
             helm_secret_values: >-
               {{
                 {
-                  'authentik': {
-                    'secretCreate': true,
-                    'existingSecret': ''
-                  }
-                  | combine(
-                    {'secretKey': resolved_app_secrets['AUTHENTIK_SECRET_KEY']}
-                    if ('AUTHENTIK_SECRET_KEY' in resolved_app_secrets)
-                    else {}
-                  )
-                  | combine(
-                    {
-                      'bootstrap': {}
-                        | combine(
-                          {'password': resolved_app_secrets['AUTHENTIK_BOOTSTRAP_PASSWORD']}
-                          if ('AUTHENTIK_BOOTSTRAP_PASSWORD' in resolved_app_secrets)
-                          else {}
-                        )
-                        | combine(
-                          {'email': resolved_app_secrets['AUTHENTIK_BOOTSTRAP_EMAIL']}
-                          if ('AUTHENTIK_BOOTSTRAP_EMAIL' in resolved_app_secrets)
-                          else {}
-                        )
-                        | combine(
-                          {'token': resolved_app_secrets['AUTHENTIK_BOOTSTRAP_TOKEN']}
-                          if ('AUTHENTIK_BOOTSTRAP_TOKEN' in resolved_app_secrets)
-                          else {}
-                        )
-                    }
-                    if (
-                      'AUTHENTIK_BOOTSTRAP_PASSWORD' in resolved_app_secrets
-                      or 'AUTHENTIK_BOOTSTRAP_EMAIL' in resolved_app_secrets
-                      or 'AUTHENTIK_BOOTSTRAP_TOKEN' in resolved_app_secrets
+                  'secret': {
+                    'create': true,
+                    'existingSecret': '',
+                    'data': (
+                      resolved_app_secrets
+                      | dict2items
+                      | rejectattr('key', 'equalto', 'POSTGRES_PASSWORD')
+                      | items2dict
                     )
-                    else {}
-                  )
+                    | combine(
+                      {'AUTHENTIK_POSTGRESQL__PASSWORD': resolved_app_secrets['POSTGRES_PASSWORD']}
+                      if ('POSTGRES_PASSWORD' in resolved_app_secrets and 'AUTHENTIK_POSTGRESQL__PASSWORD' not in resolved_app_secrets)
+                      else {}
+                    )
+                  }
                 }
                 | combine(
                   {
