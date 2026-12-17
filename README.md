@@ -13,6 +13,7 @@ Multi-target lab deployment repository for [Authentik](https://goauthentik.io/) 
   - **OpenTofu (`deploy/tofu/{env}/{target}/`)**: Self-contained, OCI-publishable modules:
     - `deploy/tofu/proxmox/lxc/` — Unprivileged Proxmox VE LXC (`bpg/proxmox` + `ansible/ansible`) rendering `helm_chart_ref` into a Podman Quadlet `.kube` unit.
     - `deploy/tofu/proxmox/oci/` — Experimental Proxmox VE 9.1+ native OCI-to-LXC (`proxmox_oci_image`, single Authentik server container requiring external PostgreSQL; no Ansible/Podman).
+    - *Note: Proxmox LXC and OCI deployments may be untested. LXC renders `deploy/helm/` into Podman Quadlets and may require tweaking if chart changes are not Quadlet-compatible; Proxmox VE 9.1+ native OCI-to-LXC is experimental and not guaranteed to work.*
 - **Rootless PostgreSQL Subchart ([`joeckr/oci-postgres`](https://github.com/joeckr/oci-postgres))**:
   - Declared as an OCI Helm dependency (`oci://ghcr.io/joeckr/charts`, `postgres` `0.4.0`), running rootless under Restricted PSS with `PGDATA=/tmp/data` backed by a Longhorn PVC.
   - Can be disabled (`postgres.enabled=false`) in favor of an external PostgreSQL database (`externalPostgres.*`).

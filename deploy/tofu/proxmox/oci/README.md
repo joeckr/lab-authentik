@@ -2,8 +2,8 @@
 
 Self-contained, OCI-publishable OpenTofu module for running a single Authentik server OCI container image directly as an unprivileged Proxmox VE 9.1+ LXC container using `proxmox_oci_image` and `proxmox_virtual_environment_container` via the [`bpg/proxmox`](https://registry.terraform.io/providers/bpg/proxmox/latest/docs) provider.
 
-> [!NOTE]
-> Native OCI-to-LXC support in Proxmox VE 9.1+ is still maturing. This experimental native OCI target runs **only** the single Authentik server container image directly on Proxmox VE 9.1+ (requiring an external PostgreSQL database and Authentik configuration via `environment_variables` / `app_secrets`) — it does **not** use Ansible, SSH, Podman Quadlets, or `deploy/helm/`. Use [`proxmox/lxc`](../lxc/) for the full multi-container Authentik + PostgreSQL stack.
+> [!WARNING]
+> **Experimental / May Be Untested:** Native OCI-to-LXC is a new deployment capability released in Proxmox VE 9.1+ and is **not guaranteed to work** — this target is experimental, may be untested, and is included for experimentation. This experimental native OCI target runs **only** the single Authentik server container image directly on Proxmox VE 9.1+ (requiring an external PostgreSQL database and Authentik configuration via `environment_variables` / `app_secrets`) — it does **not** use Ansible, SSH, Podman Quadlets, or `deploy/helm/`. Use [`proxmox/lxc`](../lxc/) for the full multi-container Authentik + PostgreSQL stack.
 
 ## Prerequisites
 
