@@ -62,8 +62,8 @@ app.kubernetes.io/component: worker
 Secret name for Authentik credentials
 */}}
 {{- define "lab-authentik.secretName" -}}
-{{- if .Values.authentik.existingSecret }}
-{{- .Values.authentik.existingSecret }}
+{{- if .Values.secret.existingSecret }}
+{{- .Values.secret.existingSecret }}
 {{- else }}
 {{- printf "%s-secret" (include "lab-authentik.fullname" .) }}
 {{- end }}
