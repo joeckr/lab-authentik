@@ -1,5 +1,5 @@
 apiVersion: v2
-name: lab-authentik
+name: authentik
 description: Helm chart for deploying Authentik on a hardened Talos Kubernetes cluster
 type: application
 version: 0.2.3
