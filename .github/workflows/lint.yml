@@ -15,12 +15,12 @@ jobs:
     permissions:
       contents: read
     uses: joeckr/ci-templates/.github/workflows/actionlint.yml@b55523e643c35fb492416f3008dc4a56d4d5dd64  # v1.26.0
-  ansible-lint-proxmox-lxc:
+  ansible-lint-proxmox-quadlets:
     permissions:
       contents: read
     uses: joeckr/ci-templates/.github/workflows/ansible-lint.yml@b55523e643c35fb492416f3008dc4a56d4d5dd64  # v1.26.0
     with:
-      working-directory: 'deploy/tofu/proxmox/lxc/ansible'
+      working-directory: 'deploy/tofu/proxmox/quadlets/ansible'
       playbooks: 'playbook.yml'
       inventory: 'inventory.example.yml'
   commitlint:
@@ -33,7 +33,7 @@ jobs:
       contents: read
     uses: joeckr/ci-templates/.github/workflows/opentofu-docs.yml@b55523e643c35fb492416f3008dc4a56d4d5dd64  # v1.26.0
     with:
-      working-dir: 'deploy/tofu/proxmox/lxc,deploy/tofu/proxmox/oci'
+      working-dir: 'deploy/tofu/proxmox/quadlets,deploy/tofu/proxmox/oci'
   opentofu-lint:
     permissions:
       contents: read

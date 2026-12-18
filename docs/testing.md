@@ -138,7 +138,7 @@ helm -n authentik uninstall authentik
 
 ---
 
-## OpenTofu & Ansible Validation (`deploy/tofu/proxmox/lxc/`)
+## OpenTofu & Ansible Validation (`deploy/tofu/proxmox/quadlets/`)
 
 Before applying infrastructure changes to Proxmox VE, validate formatting, syntax, linting, and execution plans:
 

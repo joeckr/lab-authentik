@@ -17,15 +17,15 @@ jobs:
     with:
       charts-dir: 'deploy/helm'
       dry-run: true
-  tofu-proxmox-lxc:
+  tofu-proxmox-quadlets:
     permissions:
       contents: read
       packages: write
     uses: joeckr/ci-templates/.github/workflows/push-tofu-ghcr.yml@b55523e643c35fb492416f3008dc4a56d4d5dd64  # v1.26.0
     with:
       platform: 'proxmox'
-      subpath: 'lxc'
-      module-path: 'deploy/tofu/proxmox/lxc'
+      subpath: 'quadlets'
+      module-path: 'deploy/tofu/proxmox/quadlets'
       module-name: 'lab-authentik'
       oras-version: '1.4.0'
       dry-run: true

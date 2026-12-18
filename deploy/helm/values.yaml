@@ -127,6 +127,8 @@ postgres:
     repository: dhi.io/postgres
     tag: "18.7-debian13"
     pullPolicy: IfNotPresent
+  # Required when pulling from dhi.io or a private registry
+  imagePullSecrets: []
   auth:
     database: authentik
     username: authentik
