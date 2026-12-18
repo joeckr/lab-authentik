@@ -2,8 +2,8 @@ apiVersion: v2
 name: lab-authentik
 description: Helm chart for deploying Authentik on a hardened Talos Kubernetes cluster
 type: application
-version: 1.0.0
-appVersion: "1.0.0"
+version: 1.1.0
+appVersion: "1.1.0"
 dependencies:
   - name: postgres
     version: 0.1.0
