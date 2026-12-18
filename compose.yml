@@ -1,16 +1,16 @@
 services:
   postgres:
     container_name: authentik-postgres
-    image: ghcr.io/joeckr/postgres:1.1.0
+    image: dhi.io/postgres:18.7-debian13
     restart: unless-stopped
     environment:
       POSTGRES_DB: authentik
       POSTGRES_USER: authentik
       POSTGRES_PASSWORD: changeme  # betterleaks:allow
     volumes:
-      - postgres-data:/tmp
+      - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U authentik -d authentik"]
+      test: ["CMD", "pg_isready", "-U", "authentik", "-d", "authentik"]
       interval: 15s
       timeout: 5s
       retries: 5

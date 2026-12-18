@@ -1,6 +1,6 @@
 # Deployment Methods
 
-`lab-authentik` keeps [`deploy/helm/`](../deploy/helm/) as the **single source of truth** for the Authentik workload (`server`, `worker`, and embedded `oci-postgres`), while organizing target-specific tooling under [`deploy/`](../deploy/) alongside a root [`compose.yml`](../compose.yml) for fast local iteration.
+`lab-authentik` keeps [`deploy/helm/`](../deploy/helm/) as the **single source of truth** for the Authentik workload (`server`, `worker`, and embedded `postgres` subchart), while organizing target-specific tooling under [`deploy/`](../deploy/) alongside a root [`compose.yml`](../compose.yml) for fast local iteration.
 
 > **Note**: Authentik 2025.10+ removed Redis completely—caching, sessions, and worker queues run directly on PostgreSQL.
 
@@ -17,7 +17,7 @@
 
 ## 1. Local Container (`compose.yml`)
 
-Use [`compose.yml`](../compose.yml) to run `ghcr.io/joeckr/postgres` alongside Authentik `server` (ports `9000` / `9443`) and `worker` locally:
+Use [`compose.yml`](../compose.yml) to run `dhi.io/postgres:18.7-debian13` alongside Authentik `server` (ports `9000` / `9443`) and `worker` locally:
 
 ```sh
 # Start stack in detached mode
@@ -37,7 +37,7 @@ mise run down
 The Helm chart under [`deploy/helm/`](../deploy/helm/) provides hardened defaults for Kubernetes clusters enforcing the `restricted` Pod Security Standard:
 
 - **Authentik Server & Worker**: Runs `ghcr.io/goauthentik/server` (`2026.8.7`) as dedicated `server` and `worker` Deployments with health/readiness/startup probes.
-- **Rootless PostgreSQL Subchart ([`joeckr/oci-postgres`](https://github.com/joeckr/oci-postgres))**: Declared as an OCI Helm dependency (`oci://ghcr.io/joeckr/charts`, `postgres` `0.4.0`), running rootless under Restricted PSS with `PGDATA=/tmp/data` backed by a Longhorn PVC (`5Gi`, `ReadWriteOnce`). Disable with `postgres.enabled=false` to use an external PostgreSQL database (`externalPostgres.*`).
+- **Hardened DHI PostgreSQL Subchart (`oci://ghcr.io/joeckr/charts/postgres`)**: Declared as an OCI Helm dependency (`oci://ghcr.io/joeckr/charts`, `postgres` `0.1.0`), running `dhi.io/postgres:18.7-debian13` as UID/GID `70` under Restricted PSS (`readOnlyRootFilesystem: true`) with `/var/lib/postgresql` backed by a Longhorn PVC (`5Gi`, `ReadWriteOnce`). Disable with `postgres.enabled=false` to use an external PostgreSQL database (`externalPostgres.*`).
 - **Longhorn Storage (`persistence.media` & `postgres`)**: Authentik `/media` PVC defaults to `storageClass: "longhorn"` (`ReadWriteMany`, `2Gi`) so `server` and `worker` can schedule across different Talos nodes. Switch to `ReadWriteOnce` for single-node clusters or disable `persistence.media.enabled` if not needed.
 - **Traefik Kubernetes Gateway API + Cloudflare Tunnel (`HTTPRoute`)**: Exposes Authentik via a `gateway.networking.k8s.io/v1` `HTTPRoute` attached to your Traefik `Gateway` (`parentRefs`), with `AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS` preconfigured so Authentik honors `X-Forwarded-Proto` and `X-Forwarded-For` headers forwarded from Cloudflare Tunnel through Traefik.
 
@@ -76,13 +76,13 @@ Generate strong random credentials and install:
 helm upgrade --install authentik deploy/helm/ \
   --namespace authentik \
   --set secret.data.AUTHENTIK_SECRET_KEY="$(openssl rand -base64 48)" \
-  --set postgres.secret.data.POSTGRES_PASSWORD="$(openssl rand -base64 24)" \
+  --set postgres.auth.password="$(openssl rand -base64 24)" \
   --set httpRoute.hostnames[0]="authentik.joeckr.dev" \
   --set httpRoute.parentRefs[0].name="traefik-gateway" \
   --set httpRoute.parentRefs[0].namespace="gateway"
 ```
 
-Alternatively, pass an existing Kubernetes Secret via `secret.existingSecret` containing `AUTHENTIK_SECRET_KEY` and `AUTHENTIK_POSTGRESQL__PASSWORD` (and `postgres.secret.existingSecret` for the embedded database).
+Alternatively, pass an existing Kubernetes Secret via `secret.existingSecret` containing `AUTHENTIK_SECRET_KEY` and `AUTHENTIK_POSTGRESQL__PASSWORD` (and `postgres.auth.existingSecret` for the embedded database).
 
 #### 4. Verify & Complete Initial Setup
 
@@ -110,11 +110,12 @@ After initial startup, complete setup at `https://<your-hostname>/if/flow/initia
 | `httpRoute.enabled` | Create Gateway API `HTTPRoute` | `true` |
 | `httpRoute.parentRefs` | Target Traefik `Gateway` reference | `gateway/traefik-gateway` (`web`) |
 | `httpRoute.hostnames` | Hostnames matched by the `HTTPRoute` | `["authentik.joeckr.dev"]` |
-| `postgres.enabled` | Deploy embedded `oci-postgres` subchart | `true` |
-| `postgres.app.image` | Rootless PostgreSQL image | `ghcr.io/joeckr/postgres` |
-| `postgres.app.storageClass` | StorageClass for PostgreSQL PVC | `"longhorn"` |
-| `postgres.app.storageSize` | Storage size for PostgreSQL PVC | `5Gi` |
-| `postgres.secret.data.POSTGRES_PASSWORD` | Embedded PostgreSQL password | placeholder |
+| `postgres.enabled` | Deploy embedded `postgres` subchart | `true` |
+| `postgres.image.repository` | Hardened DHI PostgreSQL image | `dhi.io/postgres` |
+| `postgres.image.tag` | Hardened DHI PostgreSQL image tag | `"18.7-debian13"` |
+| `postgres.persistence.storageClass` | StorageClass for PostgreSQL PVC | `"longhorn"` |
+| `postgres.persistence.size` | Storage size for PostgreSQL PVC | `5Gi` |
+| `postgres.auth.password` | Embedded PostgreSQL password | placeholder |
 
 For full cluster validation steps, see [Testing & Validation](testing.md).
 

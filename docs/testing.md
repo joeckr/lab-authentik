@@ -14,7 +14,7 @@
 
 ## Tier 1: Local Container Validation (`compose.yml`)
 
-The [`compose.yml`](../compose.yml) configuration runs Authentik `server`, `worker`, and `ghcr.io/joeckr/postgres` locally using Podman Compose:
+The [`compose.yml`](../compose.yml) configuration runs Authentik `server`, `worker`, and `dhi.io/postgres:18.7-debian13` locally using Podman Compose:
 
 ```sh
 # Start stack in detached mode
@@ -109,7 +109,7 @@ mise run helm-t
 helm upgrade --install authentik deploy/helm/ \
   --namespace authentik \
   --set secret.data.AUTHENTIK_SECRET_KEY="$(openssl rand -base64 48)" \
-  --set postgres.secret.data.POSTGRES_PASSWORD="$(openssl rand -base64 24)" \
+  --set postgres.auth.password="$(openssl rand -base64 24)" \
   --set httpRoute.hostnames[0]="authentik.joeckr.dev"
 ```
 

@@ -59,15 +59,15 @@
                 | combine(
                   {
                     'postgres': {
-                      'secret': {
-                        'create': true,
+                      'auth': {
                         'existingSecret': '',
-                        'data': {
-                          'POSTGRES_PASSWORD': resolved_app_secrets.get(
-                            'POSTGRES_PASSWORD',
-                            resolved_app_secrets.get('AUTHENTIK_POSTGRESQL__PASSWORD')
-                          )
-                        }
+                        'password': resolved_app_secrets.get(
+                          'POSTGRES_PASSWORD',
+                          resolved_app_secrets.get('AUTHENTIK_POSTGRESQL__PASSWORD')
+                        )
+                      },
+                      'secret': {
+                        'create': true
                       }
                     }
                   }
@@ -102,7 +102,8 @@
               {{
                 [
                   'helm', 'template', service_name, helm_chart_ref,
-                  '--set', 'httpRoute.enabled=false'
+                  '--set', 'httpRoute.enabled=false',
+                  '--set', 'postgres.workloadType=Deployment'
                 ] + (
                   ['--version', helm_chart_version]
                   if (helm_chart_version is defined and (helm_chart_version | string | length) > 0)

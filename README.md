@@ -1,24 +1,24 @@
 # lab-authentik
 
-Multi-target lab deployment repository for [Authentik](https://goauthentik.io/) backed by rootless PostgreSQL ([`joeckr/oci-postgres`](https://github.com/joeckr/oci-postgres)) across local container runtimes, hardened Talos Kubernetes clusters enforcing the `restricted` Pod Security Standard (PSS), and Proxmox VE LXC.
+Multi-target lab deployment repository for [Authentik](https://goauthentik.io/) backed by hardened Docker Hardened Images (DHI) PostgreSQL (`oci://ghcr.io/joeckr/charts/postgres`) across local container runtimes, hardened Talos Kubernetes clusters enforcing the `restricted` Pod Security Standard (PSS), and Proxmox VE LXC.
 
-> **Note**: Authentik 2025.10+ removed Redis completely—caching, sessions, and worker queues run directly on PostgreSQL. This repository intentionally **does NOT include a Dockerfile**; it deploys upstream `ghcr.io/goauthentik/server` alongside `ghcr.io/joeckr/postgres`.
+> **Note**: Authentik 2025.10+ removed Redis completely—caching, sessions, and worker queues run directly on PostgreSQL. This repository intentionally **does NOT include a Dockerfile**; it deploys upstream `ghcr.io/goauthentik/server` alongside `dhi.io/postgres:18.7-debian13`.
 
 ---
 
 ## Features
 
 - **Multi-Target Deployments (`deploy/`)**:
-  - **Helm Chart (`deploy/helm/`)**: Single source of truth for the Authentik workload (`server` and `worker` Deployments + `oci-postgres` subchart) — deploys directly to Kubernetes with Restricted PSS defaults, Longhorn PVCs (`/media` RWX + PostgreSQL RWO), and Traefik Gateway API `HTTPRoute` (Cloudflare Tunnel ready), and also renders into a Podman Quadlet `.kube` manifest for LXC hosts.
+  - **Helm Chart (`deploy/helm/`)**: Single source of truth for the Authentik workload (`server` and `worker` Deployments + `postgres` subchart) — deploys directly to Kubernetes with Restricted PSS defaults, Longhorn PVCs (`/media` RWX + PostgreSQL RWO), and Traefik Gateway API `HTTPRoute` (Cloudflare Tunnel ready), and also renders into a Podman Quadlet `.kube` manifest for LXC hosts.
   - **OpenTofu (`deploy/tofu/{env}/{target}/`)**: Self-contained, OCI-publishable modules:
     - `deploy/tofu/proxmox/lxc/` — Unprivileged Proxmox VE LXC (`bpg/proxmox` + `ansible/ansible`) rendering `helm_chart_ref` into a Podman Quadlet `.kube` unit.
     - `deploy/tofu/proxmox/oci/` — Experimental Proxmox VE 9.1+ native OCI-to-LXC (`proxmox_oci_image`, single Authentik server container requiring external PostgreSQL; no Ansible/Podman).
     - *Note: Proxmox LXC and OCI deployments may be untested. LXC renders `deploy/helm/` into Podman Quadlets and may require tweaking if chart changes are not Quadlet-compatible; Proxmox VE 9.1+ native OCI-to-LXC is experimental and not guaranteed to work.*
-- **Rootless PostgreSQL Subchart ([`joeckr/oci-postgres`](https://github.com/joeckr/oci-postgres))**:
-  - Declared as an OCI Helm dependency (`oci://ghcr.io/joeckr/charts`, `postgres` `0.4.0`), running rootless under Restricted PSS with `PGDATA=/tmp/data` backed by a Longhorn PVC.
+- **Hardened DHI PostgreSQL Subchart (`oci://ghcr.io/joeckr/charts/postgres`)**:
+  - Declared as an OCI Helm dependency (`oci://ghcr.io/joeckr/charts`, `postgres` `0.1.0`), running `dhi.io/postgres:18.7-debian13` as UID/GID `70` under Restricted PSS (`readOnlyRootFilesystem: true`) with `/var/lib/postgresql` backed by a Longhorn PVC.
   - Can be disabled (`postgres.enabled=false`) in favor of an external PostgreSQL database (`externalPostgres.*`).
 - **Local Compose (`compose.yml`)**:
-  - Runs `ghcr.io/joeckr/postgres` alongside Authentik `server` and `worker` locally with Podman Compose.
+  - Runs `dhi.io/postgres:18.7-debian13` alongside Authentik `server` and `worker` locally with Podman Compose.
 - **Structured Documentation (`docs/`)**:
   - Dedicated documentation directory for deployment guides, Traefik/Cloudflare setup, GitOps, security standards, and testing workflows.
 - **Environment & Tooling (`mise` & `hk`)**:
@@ -57,7 +57,7 @@ Extended guides live under [`docs/`](docs/README.md):
 │       └── test_release.yml         # PR dry-run test for releases, chart, and OpenTofu packaging
 ├── deploy/
 │   ├── helm/
-│   │   ├── Chart.yaml               # Helm chart definition + oci-postgres dependency
+│   │   ├── Chart.yaml               # Helm chart definition + postgres subchart dependency
 │   │   ├── Chart.lock               # Locked OCI subchart dependencies
 │   │   ├── values.yaml              # Default configuration values
 │   │   ├── .helmignore              # Ignore rules for chart packaging

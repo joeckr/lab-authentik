@@ -110,56 +110,63 @@ secret:
   data:
     # Signing/encryption key (50+ random characters recommended in production).
     AUTHENTIK_SECRET_KEY: "changeme-replace-with-a-long-random-secret-key"  # betterleaks:allow
-    # Defaults to postgres.secret.data.POSTGRES_PASSWORD (or externalPostgres.password) when empty.
+    # Defaults to postgres.auth.password (or externalPostgres.password) when empty.
     AUTHENTIK_POSTGRESQL__PASSWORD: ""
     # Optional initial admin bootstrap settings (only used on first run; omitted when empty).
     AUTHENTIK_BOOTSTRAP_PASSWORD: ""
     AUTHENTIK_BOOTSTRAP_EMAIL: ""
     AUTHENTIK_BOOTSTRAP_TOKEN: ""
 
-# Embedded rootless PostgreSQL subchart (https://github.com/joeckr/oci-postgres, v0.4.0)
+# Embedded hardened DHI PostgreSQL subchart (oci://ghcr.io/joeckr/charts/postgres, v0.1.0)
 postgres:
   enabled: true
-  app:
-    # Must be <= 15 characters (used as Kubernetes container port name by oci-postgres)
-    name: authentik-pg
-    replicaCount: 1
-    image: ghcr.io/joeckr/postgres
-    # Overrides the image tag whose default is the chart appVersion.
-    tag: ""
+  fullnameOverride: authentik-pg
+  workloadType: StatefulSet
+  replicaCount: 1
+  image:
+    repository: dhi.io/postgres
+    tag: "18.7-debian13"
     pullPolicy: IfNotPresent
-    port: 5432
-    db: authentik
-    user: authentik
-    storageAccessMode: ReadWriteOnce
-    storageSize: 5Gi
-    storageClass: "longhorn"
-    resources:
-      requests:
-        cpu: 100m
-        memory: 256Mi
-      limits:
-        cpu: 500m
-        memory: 512Mi
-    podSecurityContext:
-      runAsNonRoot: true
-      seccompProfile:
-        type: RuntimeDefault
-      fsGroup: 1031
-    securityContext:
-      allowPrivilegeEscalation: false
-      capabilities:
-        drop:
-          - ALL
-  initSchema:
-    enabled: false
+  auth:
+    database: authentik
+    username: authentik
+    existingSecret: ""
+    secretKeys:
+      passwordKey: POSTGRES_PASSWORD  # betterleaks:allow
+    password: "changeme"  # betterleaks:allow
   secret:
     create: true
-    existingSecret: ""
-    keys:
-      password: "POSTGRES_PASSWORD"  # betterleaks:allow
-    data:
-      POSTGRES_PASSWORD: "changeme"  # betterleaks:allow
+  service:
+    type: ClusterIP
+    port: 5432
+  persistence:
+    enabled: true
+    mountPath: /var/lib/postgresql
+    storageClass: "longhorn"
+    accessModes:
+      - ReadWriteOnce
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 70
+    runAsGroup: 70
+    fsGroup: 70
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
 # External PostgreSQL settings (used only when postgres.enabled is false)
 externalPostgres:

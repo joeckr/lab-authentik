@@ -74,7 +74,16 @@ PostgreSQL connection helpers
 */}}
 {{- define "lab-authentik.postgresHost" -}}
 {{- if .Values.postgres.enabled }}
-{{- .Values.postgres.app.name }}
+{{- if .Values.postgres.fullnameOverride }}
+{{- .Values.postgres.fullnameOverride | trunc 63 | trimSuffix "-" }}
+{{- else }}
+{{- $name := default "postgres" .Values.postgres.nameOverride }}
+{{- if contains $name .Release.Name }}
+{{- .Release.Name | trunc 63 | trimSuffix "-" }}
+{{- else }}
+{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end }}
 {{- else }}
 {{- .Values.externalPostgres.host }}
 {{- end }}
@@ -82,7 +91,7 @@ PostgreSQL connection helpers
 
 {{- define "lab-authentik.postgresPort" -}}
 {{- if .Values.postgres.enabled }}
-{{- .Values.postgres.app.port }}
+{{- .Values.postgres.service.port }}
 {{- else }}
 {{- .Values.externalPostgres.port }}
 {{- end }}
@@ -90,7 +99,7 @@ PostgreSQL connection helpers
 
 {{- define "lab-authentik.postgresDb" -}}
 {{- if .Values.postgres.enabled }}
-{{- .Values.postgres.app.db }}
+{{- .Values.postgres.auth.database }}
 {{- else }}
 {{- .Values.externalPostgres.db }}
 {{- end }}
@@ -98,7 +107,7 @@ PostgreSQL connection helpers
 
 {{- define "lab-authentik.postgresUser" -}}
 {{- if .Values.postgres.enabled }}
-{{- .Values.postgres.app.user }}
+{{- .Values.postgres.auth.username }}
 {{- else }}
 {{- .Values.externalPostgres.user }}
 {{- end }}
@@ -106,7 +115,7 @@ PostgreSQL connection helpers
 
 {{- define "lab-authentik.postgresPassword" -}}
 {{- if .Values.postgres.enabled }}
-{{- .Values.postgres.secret.data.POSTGRES_PASSWORD }}
+{{- .Values.postgres.auth.password }}
 {{- else }}
 {{- .Values.externalPostgres.password }}
 {{- end }}
