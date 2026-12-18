@@ -8,7 +8,7 @@ Modern hardened Kubernetes and lab environments prioritize workload security and
 
 Under the Kubernetes **Pod Security Admission (PSA)** `restricted` profile and modern hardened container runtimes:
 
-- **Must Run As Non-Root**: Pod specifications set `securityContext.runAsNonRoot: true` with non-root UIDs (Authentik `1000:1000`, `oci-postgres` rootless with `fsGroup: 1031`). Containers cannot execute as UID 0.
+- **Must Run As Non-Root**: Pod specifications set `securityContext.runAsNonRoot: true` with non-root UIDs (Authentik `1000:1000`, DHI PostgreSQL `70:70`). Containers cannot execute as UID 0.
 - **Drop All Capabilities**: Every container explicitly drops all Linux capabilities (`capabilities.drop: ["ALL"]`).
 - **Disallow Privilege Escalation**: Pods enforce `securityContext.allowPrivilegeEscalation: false` to prevent child processes from acquiring additional privileges.
 - **RuntimeDefault Seccomp**: Workloads enforce `seccompProfile: { type: RuntimeDefault }` to restrict syscalls to safe defaults.
@@ -21,7 +21,7 @@ Under the Kubernetes **Pod Security Admission (PSA)** `restricted` profile and m
 
 | Security Dimension | Restricted PSS Requirement | Implementation in This Repo |
 |---|---|---|
-| **Workload Execution** | Non-root UID (`runAsNonRoot: true`) | Authentik (`1000:1000`) & `oci-postgres` (rootless, `fsGroup: 1031`) |
+| **Workload Execution** | Non-root UID (`runAsNonRoot: true`) | Authentik (`1000:1000`) & DHI PostgreSQL (`70:70`, `readOnlyRootFilesystem: true`) |
 | **Capabilities** | Must drop `ALL` capabilities | `capabilities.drop: ["ALL"]` on all containers (`deploy/helm/`) |
 | **Privilege Escalation** | Prohibited (`allowPrivilegeEscalation: false`) | Configured in Helm `securityContext` |
 | **Seccomp Profile** | `RuntimeDefault` or `Localhost` | `seccompProfile: { type: RuntimeDefault }` |
